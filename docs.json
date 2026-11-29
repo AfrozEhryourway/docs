@@ -38,7 +38,7 @@
           },
           {
             "group": "Messages",
-            "openapi": "api-reference/Messages-SaveOrSendMessage.json",
+            "openapi": "api-reference/messages-saveorsendmessage.json",
             "pages": [
               "POST /EHR_Messages_API/EMRMessages/SaveOrSendMessagesToEMRUsersORExternalEmailAddresses"
             ]
