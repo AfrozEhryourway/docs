@@ -35,6 +35,13 @@
             "pages": [
               "POST /EHR_CurrentMedications_API_Net8/CurrentMedications/SaveSingleCurrentMedicationInfo"
             ]
+          },
+          {
+            "group": "Messages",
+            "openapi": "api-reference/Messages SaveOrSendMessage_API.json",
+            "pages": [
+              "POST /EHR_CurrentMedications_API_Net8/CurrentMedications/SaveSingleCurrentMedicationInfo"
+            ]
           }
         ]
       }
