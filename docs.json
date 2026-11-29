@@ -20,17 +20,22 @@
         ]
       },
       {
-        "group": "Patient Demographics",
-        "openapi": "api-reference/patient-demographics.json",
+        "group": "API Reference",
         "pages": [
-          "POST /EHR_Demographics_MainData/MainDataController/MainDataFieldsInsertOrUpdate_V3"
-        ]
-      },
-      {
-        "group": "Current Medications",
-        "openapi": "api-reference/current-medications.json",
-        "pages": [
-          "POST /EHR_CurrentMedications_API_Net8/CurrentMedications/SaveSingleCurrentMedicationInfo"
+          {
+            "group": "Patient Demographics",
+            "openapi": "api-reference/patient-demographics.json",
+            "pages": [
+              "POST /EHR_Demographics_MainData/MainDataController/MainDataFieldsInsertOrUpdate_V3"
+            ]
+          },
+          {
+            "group": "Current Medications",
+            "openapi": "api-reference/current-medications.json",
+            "pages": [
+              "POST /EHR_CurrentMedications_API_Net8/CurrentMedications/SaveSingleCurrentMedicationInfo"
+            ]
+          }
         ]
       }
     ]
