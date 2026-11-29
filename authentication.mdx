@@ -1,0 +1,57 @@
+---
+title: "Authentication"
+description: "How to authenticate requests to the EHRYourWay API with OAuth 2.0."
+---
+
+Every EHRYourWay API request is authenticated at the API gateway. Each request must include a valid **OAuth 2.0 Bearer access token** and the **client_id** assigned to you during onboarding.
+
+## Required headers
+
+Send these three headers with every request:
+
+| Header | Value |
+|---|---|
+| `Authorization` | `Bearer {access_token}` |
+| `client_id` | `{YOUR_CLIENT_ID}` |
+| `Content-Type` | `application/json` |
+
+```bash Example request
+curl -X POST "{BaseURL}/EHR_Demographics_MainData/MainDataController/MainDataFieldsInsertOrUpdate_V3" \
+  -H "Authorization: Bearer {access_token}" \
+  -H "client_id: {YOUR_CLIENT_ID}" \
+  -H "Content-Type: application/json" \
+  -d '{ ... }'
+```
+
+## Getting an access token
+
+{/* TODO: Add the token endpoint URL, grant type and request/response example from the EHRYourWay.com OAuth 2.0 Authentication Guide. */}
+
+<Note>
+Token acquisition is described in the **EHRYourWay.com OAuth 2.0 Authentication Guide**, which you receive during onboarding. The token endpoint and grant details will be added to this page.
+</Note>
+
+## Token lifetime
+
+<Warning>
+Access tokens **expire after 10 minutes**. Obtain a new token as described in the OAuth 2.0 Authentication Guide.
+</Warning>
+
+To avoid failed calls, request a new token shortly before the current one expires rather than waiting for a `401` response. If a request does return `401 Unauthorized`, obtain a new token and retry the request once.
+
+## Base URL
+
+Your environment-specific **Base URL** is supplied during onboarding. It is the host only, with no path and no trailing slash, for example `https://api.example.com`. Add each endpoint path after it exactly as shown in the API reference.
+
+## Authentication errors
+
+| HTTP status | Meaning | What to do |
+|---|---|---|
+| `401 Unauthorized` | The access token is missing, invalid or expired, or the `client_id` header is missing or wrong. | Obtain a valid access token, check `client_id`, and retry. |
+| `403 Forbidden` | Your client does not have access to this API. | Confirm your assigned API permissions with support. |
+
+## Keep credentials safe
+
+- Never include access tokens, client secrets or patient health information in logs, screenshots or support requests.
+- Store your client credentials on your server, not in browser or mobile app code.
+- If you think a credential has been exposed, contact [support@ehryourway.com](mailto:support@ehryourway.com) right away.
