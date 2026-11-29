@@ -1,0 +1,410 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EHRYourWay Outpatient Current Medications API",
+    "version": "1.1",
+    "description": "Third-party API for EHRYourWay.com, provided by Adaptamed LLC. Use it to add a medication an outpatient is already taking to the patient's Current Medications list. It does not send a prescription to a pharmacy.",
+    "contact": {
+      "name": "EHRYourWay Support",
+      "email": "support@ehryourway.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "{baseUrl}",
+      "description": "Environment-specific Base URL supplied during onboarding. Do not include the EHR_CurrentMedications_API_Net8 path segment here.",
+      "variables": {
+        "baseUrl": {
+          "default": "https://api.example.com",
+          "description": "Production Base URL supplied during onboarding."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": [],
+      "clientId": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Current Medications",
+      "description": "Manage a patient's outpatient Current Medications list."
+    }
+  ],
+  "paths": {
+    "/EHR_CurrentMedications_API_Net8/CurrentMedications/SaveSingleCurrentMedicationInfo": {
+      "post": {
+        "tags": ["Current Medications"],
+        "operationId": "createCurrentMedication",
+        "summary": "Create current medication",
+        "description": "Adds one medication that an outpatient is already taking to the patient's Current Medications list. Send one JSON object per medication, with `FinalDestinationType` = 7.\n\nDrug, form, strength, frequency, unit and diagnosis identifiers must be values returned by the related lookup APIs (Drug Master, Take (Dosage Modifier), Frequency, Quantity Units and Diagnosis Codes).\n\nThe medication description in the patient chart is built from `DrugName`, `FormName`, `Dosage`, `Route`, `DosageModifier`, `RouteLocation`, `Frequency`, `PRN` and `Comments`. Copy them from the same lookup results as the matching identifiers.\n\nTo change an existing medication, use the Current Medications Update API.\n\n**Important:** business rule failures (for example, a duplicate medication) return HTTP 200 with `RequestExecutionStatus` = -2. Always check both the HTTP status and `RequestExecutionStatus`. If a request times out, confirm whether the medication was saved (Patient Current Medications List API) before retrying, to avoid duplicates.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CurrentMedicationCreateRequest" },
+              "examples": {
+                "internalProvider": {
+                  "summary": "Add current medication (internal provider)",
+                  "value": {
+                    "PatientID": 87786,
+                    "DrugID": 31305,
+                    "DrugName": "vitamin A (R)",
+                    "DrugformID": 261,
+                    "FormName": "Capsule",
+                    "DosageID": 6026,
+                    "Dosage": "3 mg",
+                    "DrugDoseFormID": 243184,
+                    "Route": "Oral",
+                    "RouteLocation": "",
+                    "DosageModifier": "1 Capsule",
+                    "FrequencyID": 65,
+                    "Frequency": "Once Daily",
+                    "PRN": true,
+                    "Comments": "Take as needed",
+                    "Quantity": "30 Capsule",
+                    "QuantityUnitsID": 29,
+                    "NoofRefills": 0,
+                    "StartDate": "11/01/2025 12:03 PM",
+                    "DateRxGiven": "11/01/2025",
+                    "LastRxFilledDate": "11/15/2026",
+                    "RxPrescribedbyType": 0,
+                    "PrescribedBy": 13982,
+                    "RxSignedBy": 6,
+                    "RxStatus": "None",
+                    "SideEffects": "None reported",
+                    "MedicationPurpose": "Vitamin A deficiency",
+                    "rxmedicationdxcodesinfolist": [
+                      { "DiagnosisBriefDescID": 245118, "CCID": 0 }
+                    ],
+                    "AppointmentID": 0,
+                    "FinalDestinationType": 7,
+                    "LoggedFacilityID": 870
+                  }
+                },
+                "outsideClinicMinimum": {
+                  "summary": "Minimum fields (outside clinic)",
+                  "value": {
+                    "PatientID": 87786,
+                    "DrugID": 31305,
+                    "DrugName": "vitamin A (R)",
+                    "DrugformID": 261,
+                    "FormName": "Capsule",
+                    "DosageID": 6026,
+                    "Dosage": "3 mg",
+                    "FrequencyID": 65,
+                    "Frequency": "Once Daily",
+                    "RxStatus": "None",
+                    "RxPrescribedbyType": 4,
+                    "PrescribedBy": 0,
+                    "RxPescribedByExternalPhysicianName": "Lakeside Family Clinic",
+                    "rxmedicationdxcodesinfolist": [],
+                    "FinalDestinationType": 7
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request processed. Check `RequestExecutionStatus`: 0 = saved; -2 = business rule failure (nothing saved); -1 = unexpected error (nothing saved).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ExecutionResponse" },
+                "examples": {
+                  "success": {
+                    "summary": "Medication saved",
+                    "value": {
+                      "RequestExecutionStatus": 0,
+                      "ErrorID": 0,
+                      "ResponseID": 51344,
+                      "MultipleResponseID": "67913",
+                      "ErrorMessage": ""
+                    }
+                  },
+                  "businessRuleFailure": {
+                    "summary": "Business rule failure (duplicate medication)",
+                    "value": {
+                      "RequestExecutionStatus": -2,
+                      "ErrorID": 0,
+                      "ErrorMessage": "Selected Drug Already Exists"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Input validation failed. Documented messages:\n\n| Message | When it occurs | What to do |\n|---|---|---|\n| Patient is missing. | `PatientID` is missing or 0. | Provide a valid `PatientID`. |\n| DrugID is missing. | `DrugID` is missing or 0. | Provide the `DrugID` of the selected drug. |\n| Drug information is missing. | No drug name or drug details were sent. | Provide `DrugName` and the drug details. |\n| Invalid Start Date. / Invalid Date Rx Given. / Invalid Last Rx Filled Date. | A date is not in the required format. | Send the date in the format given for that field. |\n| Provide Valid Inputs. | Request body missing or invalid. | Send a valid JSON request body. |"
+          },
+          "401": {
+            "description": "Unauthorized. Access token is missing, invalid or expired. Obtain a valid access token and retry."
+          },
+          "403": {
+            "description": "Forbidden. The client lacks access to this API. Confirm assigned API permissions with support."
+          },
+          "404": {
+            "description": "Not Found. Endpoint unavailable at the requested URL. Verify the Base URL and endpoint path."
+          },
+          "500": {
+            "description": "Internal Server Error. The server encountered an unexpected problem. Contact EHR Support (support@ehryourway.com) with the endpoint, request timestamp and sanitized error response. Never include access tokens."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "OAuth 2.0 Bearer access token, obtained as described in the EHRYourWay.com OAuth 2.0 Authentication Guide. Tokens expire after 10 minutes."
+      },
+      "clientId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "client_id",
+        "description": "Client ID assigned to you during onboarding."
+      }
+    },
+    "schemas": {
+      "CurrentMedicationCreateRequest": {
+        "type": "object",
+        "required": ["PatientID", "DrugID", "DrugName", "FinalDestinationType"],
+        "properties": {
+          "PatientID": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unique identifier of the patient in EHRYourWay to whom the current medication is added. Must be greater than 0.",
+            "example": 87786
+          },
+          "DrugID": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Identifier of the medication selected from the EHRYourWay drug master (Drug Master API). Must be greater than 0.",
+            "example": 31305
+          },
+          "DrugName": {
+            "type": "string",
+            "description": "Medication name exactly as returned by the Drug Master API; do not edit it. Used to build the medication description in the patient's Current Medications list; trailing text in parentheses is not shown in that description.",
+            "example": "vitamin A (R)"
+          },
+          "FinalDestinationType": {
+            "type": "integer",
+            "enum": [7],
+            "description": "Fixed value telling EHRYourWay the medication is saved from Current Medications rather than as a prescription. Always send 7. Any other value is rejected with `RequestExecutionStatus` = -2.",
+            "example": 7
+          },
+          "DrugformID": {
+            "type": "integer",
+            "description": "Identifier of the dosage form of the selected drug (for example, Capsule). Used with `DrugID` and `DosageID` to identify the drug product and to detect duplicate medications.",
+            "example": 261
+          },
+          "FormName": {
+            "type": ["string", "null"],
+            "description": "Name of the dosage form, exactly as returned by the Drug Master API; do not edit it. Included in the medication description.",
+            "example": "Capsule"
+          },
+          "DosageID": {
+            "type": "integer",
+            "description": "Identifier of the strength of the selected drug.",
+            "example": 6026
+          },
+          "Dosage": {
+            "type": ["string", "null"],
+            "description": "Strength of the drug, exactly as returned by the Drug Master API; do not edit it. Included in the medication description.",
+            "example": "3 mg"
+          },
+          "DrugDoseFormID": {
+            "type": "integer",
+            "default": 0,
+            "description": "Identifier of the specific drug, strength and form combination. When 0 or omitted, EHRYourWay determines it from `DrugID`, `DrugformID`, `DosageID` and `Route`.",
+            "example": 243184
+          },
+          "Route": {
+            "type": ["string", "null"],
+            "maxLength": 50,
+            "description": "Route of administration. When blank, the default route defined for the drug, form and strength is used.",
+            "example": "Oral"
+          },
+          "RouteLocation": {
+            "type": ["string", "null"],
+            "maxLength": 256,
+            "description": "Body site for administration, when the route requires one (for example, Left Eye, Right Ear). Appended to the medication description. Leave blank when not applicable.",
+            "example": ""
+          },
+          "DosageModifier": {
+            "type": ["string", "null"],
+            "maxLength": 255,
+            "description": "Amount the patient takes per dose (Take quantity and units), from the Take (Dosage Modifier) API. Examples: 1 Capsule, 2 Tablet, As Directed. Included in the medication description.",
+            "example": "1 Capsule"
+          },
+          "FrequencyID": {
+            "type": "integer",
+            "description": "Identifier of the dosing frequency from the EHRYourWay frequency list (Frequency API). Used to detect duplicate medications.",
+            "example": 65
+          },
+          "Frequency": {
+            "type": ["string", "null"],
+            "description": "Frequency description matching `FrequencyID`, exactly as returned by the Frequency API; do not edit it. Included in the medication description.",
+            "example": "Once Daily"
+          },
+          "PRN": {
+            "type": "boolean",
+            "default": false,
+            "description": "Set to true when the patient takes the medication only as needed (PRN).",
+            "example": true
+          },
+          "Comments": {
+            "type": ["string", "null"],
+            "maxLength": 900,
+            "description": "Additional Sig: extra directions from the prescriber. Shown after the dosing directions in the medication description.",
+            "example": "Take with food"
+          },
+          "Quantity": {
+            "type": ["string", "null"],
+            "maxLength": 50,
+            "description": "Quantity on the patient's last prescription, sent as a number followed by the unit name. The unit name must match `QuantityUnitsID`. Trailing zeros after a decimal point are removed.",
+            "example": "30 Capsule"
+          },
+          "QuantityUnitsID": {
+            "type": "integer",
+            "description": "Identifier of the unit of measure used in `Quantity` (Quantity Units API). Send 0 when no quantity is supplied.",
+            "example": 29
+          },
+          "NoofRefills": {
+            "type": ["integer", "null"],
+            "default": 0,
+            "description": "Number of refills on the patient's last prescription (Refills Given). Defaults to 0 when null or omitted.",
+            "example": 0
+          },
+          "StartDate": {
+            "type": ["string", "null"],
+            "description": "Original start date: the date and time the patient first started this medication. Format: `MM/DD/YYYY h:mm tt` or `MM/DD/YYYY H:mm` (for example, 11/01/2025 12:03 PM or 11/01/2025 14:30). A future date is stored with the time 12:00 AM.",
+            "example": "11/01/2025 12:03 PM"
+          },
+          "DateRxGiven": {
+            "type": ["string", "null"],
+            "description": "Taking Since: the date from which the patient has taken the medication with the current directions. Format: `MM/DD/YYYY`. Should not be later than today or earlier than `StartDate`.",
+            "example": "11/01/2025"
+          },
+          "LastRxFilledDate": {
+            "type": ["string", "null"],
+            "description": "Last Rx: the date the patient's most recent prescription for this medication was filled. Format: `MM/DD/YYYY`. Should not be a future date or earlier than `DateRxGiven`.",
+            "example": "11/15/2026"
+          },
+          "RxPrescribedbyType": {
+            "type": "integer",
+            "enum": [0, 1, 2, 3, 4, 5, 6],
+            "default": 0,
+            "description": "Who prescribed or reported the medication (Rx by).\n\n| Code | Definition | What to send |\n|---|---|---|\n| 0 | Internal Provider | Provider identifier in `PrescribedBy`. |\n| 1 | External Provider | Provider name in `RxPescribedByExternalPhysicianName`. |\n| 2 | Patient | Added or reported by the patient (for example, over-the-counter). |\n| 3 | Hospital | Hospital name in `RxPescribedByExternalPhysicianName`. |\n| 4 | Outside Clinic | Clinic name in `RxPescribedByExternalPhysicianName`. |\n| 5 | Surescripts | `Surescripts` in `RxPescribedByExternalPhysicianName`. |\n| 6 | Name Only | The entered text in `RxPescribedByExternalPhysicianName`. |",
+            "example": 0
+          },
+          "PrescribedBy": {
+            "type": "integer",
+            "description": "Identifier of the EHRYourWay provider who prescribed the medication, supplied during onboarding. Send when `RxPrescribedbyType` = 0; send 0 for all other types.",
+            "example": 13982
+          },
+          "RxPescribedByExternalPhysicianName": {
+            "type": ["string", "null"],
+            "maxLength": 256,
+            "description": "**Conditional:** required when `RxPrescribedbyType` is 1, 3, 4, 5 or 6. Name of the prescriber or source when the medication was not prescribed by an internal provider (external provider, hospital, outside clinic, Surescripts, or the name as entered). Leave blank when `RxPrescribedbyType` is 0 or 2. Note the spelling: `Pescribed`, not `Prescribed`.",
+            "example": "Lakeside Family Clinic"
+          },
+          "RxSignedBy": {
+            "type": "integer",
+            "description": "Identifier of the EHRYourWay provider who reviewed and signed this medication entry in the patient chart, supplied during onboarding.",
+            "example": 6
+          },
+          "RxStatus": {
+            "type": "string",
+            "maxLength": 50,
+            "enum": ["None"],
+            "description": "Prescription status. A current medication is not an active prescription, so always send `None`.",
+            "example": "None"
+          },
+          "SideEffects": {
+            "type": ["string", "null"],
+            "maxLength": 128,
+            "description": "Side effects the patient reports for this medication.",
+            "example": "None reported"
+          },
+          "MedicationPurpose": {
+            "type": ["string", "null"],
+            "maxLength": 256,
+            "description": "Purpose: why the patient takes the medication, in plain language.",
+            "example": "Vitamin A deficiency"
+          },
+          "rxmedicationdxcodesinfolist": {
+            "type": ["array", "null"],
+            "items": { "$ref": "#/components/schemas/RxMedicationDxCodesInfo" },
+            "description": "ICD-10 diagnoses linked to the medication. Send an empty list `[]` when none apply."
+          },
+          "AppointmentID": {
+            "type": "integer",
+            "default": 0,
+            "description": "Identifier of the patient's appointment during which the medication is recorded. 0 = not linked to an appointment.",
+            "example": 0
+          },
+          "LoggedFacilityID": {
+            "type": "integer",
+            "default": 0,
+            "description": "Identifier of the facility where the user recording the medication is working, supplied during onboarding.",
+            "example": 870
+          }
+        }
+      },
+      "RxMedicationDxCodesInfo": {
+        "type": "object",
+        "description": "Links one ICD-10 diagnosis to the medication.",
+        "required": ["DiagnosisBriefDescID"],
+        "properties": {
+          "DiagnosisBriefDescID": {
+            "type": "integer",
+            "description": "Identifier of the ICD-10 diagnosis record in EHRYourWay (Diagnosis Codes API).",
+            "example": 245118
+          },
+          "CCID": {
+            "type": "integer",
+            "description": "Identifier of the patient's chief complaint linked to the diagnosis. Send 0 when not applicable.",
+            "example": 0
+          }
+        }
+      },
+      "ExecutionResponse": {
+        "type": "object",
+        "properties": {
+          "RequestExecutionStatus": {
+            "type": "integer",
+            "enum": [0, -1, -2],
+            "description": "0 = Success; -2 = business rule failure (nothing saved); -1 = unexpected error (nothing saved).",
+            "example": 0
+          },
+          "ErrorID": {
+            "type": "integer",
+            "description": "0 when the medication is saved or a business rule is not met.",
+            "example": 0
+          },
+          "ResponseID": {
+            "type": "integer",
+            "description": "Unique identifier of the new medication record (PrescriptionID). Store it; the Update API needs it.",
+            "example": 51344
+          },
+          "MultipleResponseID": {
+            "type": "string",
+            "description": "Unique identifier of the new medication detail record (PrescriptionDetailsID), returned as text. Store it; the Update API needs it.",
+            "example": "67913"
+          },
+          "ErrorMessage": {
+            "type": "string",
+            "description": "Explains a validation or business rule failure. Ignore when `RequestExecutionStatus` = 0.",
+            "example": ""
+          }
+        }
+      }
+    }
+  }
+}
