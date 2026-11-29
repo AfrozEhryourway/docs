@@ -38,9 +38,9 @@
           },
           {
             "group": "Messages",
-            "openapi": "api-reference/Messages SaveOrSendMessage_API.json",
+            "openapi": "api-reference/Messages-SaveOrSendMessage.json",
             "pages": [
-              "POST /EHR_CurrentMedications_API_Net8/CurrentMedications/SaveSingleCurrentMedicationInfo"
+              "POST /EHR_Messages_API/EMRMessages/SaveOrSendMessagesToEMRUsersORExternalEmailAddresses"
             ]
           }
         ]
