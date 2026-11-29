@@ -1,0 +1,94 @@
+---
+title: "Errors"
+description: "How EHRYourWay APIs report success, business rule failures and errors."
+---
+
+EHRYourWay APIs report results in two layers. **Always check both:**
+
+1. **The HTTP status code**: did the request reach the API and get processed?
+2. **`RequestExecutionStatus` in the response body**: did the save actually succeed?
+
+<Warning>
+A business rule failure returns **HTTP 200**, not an error status. An HTTP 200 response does not mean your data was saved. Always read `RequestExecutionStatus`.
+</Warning>
+
+## HTTP status codes
+
+| HTTP status | Meaning | What to do |
+|---|---|---|
+| `200 OK` | The request was processed. | Read `RequestExecutionStatus` and `ErrorMessage`. |
+| `400 Bad Request` | The request body is missing or invalid, a required field is missing, or the request context is incomplete. | Read the validation message and correct the request. See the endpoint's page for its messages. |
+| `401 Unauthorized` | The access token is missing, invalid or expired, or the `client_id` header is missing or wrong. | Obtain a valid access token and retry. See [Authentication](/authentication). |
+| `403 Forbidden` | Your client does not have access to this API. | Confirm your assigned API permissions with support. |
+| `404 Not Found` | The endpoint is not available at the requested URL. | Verify your Base URL and the endpoint path. |
+| `500 Internal Server Error` | The server hit an unexpected problem. | Do **not** resend a create automatically (see [Safe retries](#safe-retries)). Contact support if it continues. |
+
+## RequestExecutionStatus
+
+When the HTTP status is `200`, the response body tells you what happened:
+
+| Value | Meaning | Saved? |
+|---|---|---|
+| `0` | Success. | Yes |
+| `-2` | Business rule failure, for example a duplicate record. `ErrorMessage` explains why. | No |
+| `-3` | Confirmation needed. Show the message to the user; if they agree, resend with the confirmation flag set to `false`. Used by some APIs, such as Patient Demographics. | No |
+| `-1` or other negative value | The save failed. Read `ErrorMessage`. | No |
+
+```json Success
+{
+  "RequestExecutionStatus": 0,
+  "ErrorMessage": "",
+  "ResponseID": 51344
+}
+```
+
+```json Business rule failure
+{
+  "RequestExecutionStatus": -2,
+  "ErrorMessage": "Selected Drug Already Exists"
+}
+```
+
+When `RequestExecutionStatus` is `0`, ignore `ErrorMessage`. Store `ResponseID` (and `MultipleResponseID` where the API returns it): update requests need these IDs.
+
+## 400 Bad Request
+
+Input validation errors return `400` before anything is saved. The exact messages are listed on each endpoint's page.
+
+<Note>
+The format of a `400` response can differ between APIs. For example, Patient Demographics returns its `400` messages as **plain text**, not JSON. Handle both in your client.
+</Note>
+
+## Safe retries
+
+A create request can succeed on the server even when you don't receive a success response, for example after a timeout or an HTTP `500`. Resending it blindly can create a **duplicate record**.
+
+<Steps>
+  <Step title="Don't resend automatically">
+    After a timeout or `500` on a create request, stop instead of retrying.
+  </Step>
+  <Step title="Check whether it was saved">
+    Use the related list or search API to look for the record, for example the Patient Current Medications List API, or a patient search.
+  </Step>
+  <Step title="Then decide">
+    If the record exists, send an update instead. If it doesn't, resend the create.
+  </Step>
+</Steps>
+
+## Troubleshooting tips
+
+- **A field wasn't saved:** check the exact field name and capitalization in the API reference. Some APIs ignore unknown field names without an error, and some field names have unusual spellings that you must match exactly (for example `RxPescribedByExternalPhysicianName`, `PriviousPatientStatusTypeID`).
+- **Data was cleared on update:** some update APIs need the complete record with every current value, not only the changed fields. Check the endpoint's page.
+- **Wrong data type:** a field with the wrong type (for example text in an integer field) may be ignored and saved as its default. Send the types shown in the API reference.
+
+## Contacting support
+
+Email [support@ehryourway.com](mailto:support@ehryourway.com) with:
+
+- the endpoint you called,
+- the request timestamp,
+- the sanitized error response.
+
+<Warning>
+Never include access tokens, patient health information or other sensitive data in support requests.
+</Warning>
