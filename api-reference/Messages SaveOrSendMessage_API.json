@@ -1,0 +1,427 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "EHRYourWay Messages - Save or Send Message API",
+    "version": "1.0",
+    "description": "Enables third-party applications to send and manage messages between EHRYourWay users and external email recipients. A single endpoint handles every messaging action; MessageFolder and MessageType select the action:\n\n| Action | MessageFolder | MessageType | ParentMessageID |\n|---|---|---|---|\n| Send a new message | 1 | 1 | Do not send |\n| Save a new message as a draft | 2 | 1 | Do not send |\n| Send a reply | 1 | 2 | Required |\n| Send a reply to all | 1 | 3 | Required |\n| Forward a message | 1 | 4 | Required |\n\n**Important - external recipients:** messages to external email addresses are delivered as regular email. Do not send PatientID or patient health information in a message with any external recipient.\n\nAccess tokens expire after 10 minutes; see the EHRYourWay.com OAuth 2.0 Authentication Guide. Sample values are fictitious test data.\n\nA sent message cannot be recalled. If a request times out, check the Sent or Drafts folder before retrying, to avoid delivering it twice.",
+    "contact": {
+      "name": "Adaptamed LLC",
+      "email": "support@ehryourway.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "{BaseURL}",
+      "description": "Environment-specific URL supplied during onboarding",
+      "variables": {
+        "BaseURL": {
+          "default": "https://api.example.com",
+          "description": "Host supplied during onboarding."
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "Messages"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": [],
+      "clientId": []
+    }
+  ],
+  "paths": {
+    "/EHR_Messages_API/EMRMessages/SaveOrSendMessagesToEMRUsersORExternalEmailAddresses": {
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "operationId": "SaveOrSendMessage",
+        "summary": "Save or send a message",
+        "description": "Send exactly one message per request in listSaveOrSendMessageIPModel. Build the request with a JSON library so quotes, backslashes and line breaks in the HTML body are escaped.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrSendMessageRequest"
+              },
+              "examples": {
+                "sendNewMessage": {
+                  "summary": "Send a new message (To, CC and BCC)",
+                  "value": {
+                    "listSaveOrSendMessageIPModel": [
+                      {
+                        "Subject": "Staff meeting moved to Thursday",
+                        "Message": "<p>Hi team,</p><p>This week's staff meeting is moved to Thursday at 9:00 AM.</p>",
+                        "FromUserID": 90010,
+                        "Priority": "Normal",
+                        "MessageFolder": 1,
+                        "MessageType": 1,
+                        "MessageSentToIDs": "90024",
+                        "MessageSentEmailIDs": "external.user1@example.com",
+                        "MessageSentOriginalToUserIDs": "90024,external.user1@example.com",
+                        "MessageSentToUserNames": "Test Provider A;external.user1@example.com",
+                        "MessageSentCCIDs": "90031",
+                        "MessageSentCCEmailIDs": "external.user2@example.com",
+                        "MessageSentOriginalCCUserIDs": "90031,external.user2@example.com",
+                        "MessageSentCCUserNames": "Test Staff B, LSW;external.user2@example.com",
+                        "MessageSentBCCIDs": "90045",
+                        "MessageSentBCCEmailIDs": "external.user3@example.com",
+                        "MessageSentOriginalBCCUserIDs": "90045,external.user3@example.com",
+                        "MessageSentBCCUserNames": "Test Provider C, MD;external.user3@example.com"
+                      }
+                    ]
+                  }
+                },
+                "saveDraft": {
+                  "summary": "Save a patient message as a draft",
+                  "value": {
+                    "listSaveOrSendMessageIPModel": [
+                      {
+                        "Subject": "Follow-up on care plan",
+                        "Message": "<p>Draft notes - to be completed.</p>",
+                        "FromUserID": 90010,
+                        "Priority": "High",
+                        "MessageFolder": 2,
+                        "MessageType": 1,
+                        "PatientID": 90213,
+                        "MessageSentToIDs": "90024",
+                        "MessageSentOriginalToUserIDs": "90024",
+                        "MessageSentToUserNames": "Test Provider A"
+                      }
+                    ]
+                  }
+                },
+                "reply": {
+                  "summary": "Reply",
+                  "value": {
+                    "listSaveOrSendMessageIPModel": [
+                      {
+                        "Subject": "RE: Staff meeting moved to Thursday",
+                        "Message": "<p>Thanks, noted.</p><hr><p><b>From:</b> Test Provider D</p><p>Hi team, This week's staff meeting is moved to Thursday at 9:00 AM.</p>",
+                        "FromUserID": 90024,
+                        "Priority": "Normal",
+                        "MessageFolder": 1,
+                        "MessageType": 2,
+                        "ParentMessageID": 230479,
+                        "PatientID": 90213,
+                        "MessageSentToIDs": "90010",
+                        "MessageSentOriginalToUserIDs": "90010",
+                        "MessageSentToUserNames": "Test Provider D"
+                      }
+                    ]
+                  }
+                },
+                "forwardExternal": {
+                  "summary": "Forward to an external email address",
+                  "value": {
+                    "listSaveOrSendMessageIPModel": [
+                      {
+                        "Subject": "FW: Staff meeting moved to Thursday",
+                        "Message": "<p>Forwarding for your information.</p><hr><p><b>From:</b> Test Provider D</p><p>Hi team, This week's staff meeting is moved to Thursday at 9:00 AM.</p>",
+                        "FromUserID": 90024,
+                        "Priority": "Normal",
+                        "MessageFolder": 1,
+                        "MessageType": 4,
+                        "ParentMessageID": 230479,
+                        "MessageSentEmailIDs": "external.user1@example.com",
+                        "MessageSentOriginalToUserIDs": "external.user1@example.com",
+                        "MessageSentToUserNames": "external.user1@example.com"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request processed. RequestExecutionStatus 0 = sent or saved; -2 = business rule failure (nothing is saved or sent).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveOrSendMessageResponse"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "Message sent or saved",
+                    "value": {
+                      "RequestExecutionStatus": 0,
+                      "ResponseID": 230479,
+                      "ErrorMessage": ""
+                    }
+                  },
+                  "businessRuleFailure": {
+                    "summary": "Business rule failure",
+                    "value": {
+                      "RequestExecutionStatus": -2,
+                      "ErrorMessage": "Original message not found in the sender's mailbox."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body is missing or invalid, the list does not contain exactly one message, or a required field is missing or not valid. Returned as plain text; nothing is saved or sent.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "examples": {
+                  "invalidInputs": {
+                    "value": "Provide Valid Inputs."
+                  },
+                  "noRecipient": {
+                    "summary": "MessageSentToIDs and MessageSentEmailIDs are both empty",
+                    "value": "Please Select Atleast One Recipient"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token is missing, invalid or expired, or the client_id header is missing or wrong."
+          },
+          "403": {
+            "description": "Client lacks access to the API."
+          },
+          "404": {
+            "description": "Endpoint unavailable at the requested URL."
+          },
+          "413": {
+            "description": "The request body exceeds the size the server accepts. Reduce the size of the Message field."
+          },
+          "415": {
+            "description": "Content-Type header is missing or is not application/json."
+          },
+          "500": {
+            "description": "Unexpected server problem. Contact EHR Support; do not resend automatically."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "OAuth 2.0 Bearer access token: Authorization: Bearer {access_token}"
+      },
+      "clientId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "client_id",
+        "description": "Client ID assigned during onboarding."
+      }
+    },
+    "schemas": {
+      "SaveOrSendMessageRequest": {
+        "type": "object",
+        "required": [
+          "listSaveOrSendMessageIPModel"
+        ],
+        "properties": {
+          "listSaveOrSendMessageIPModel": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "Exactly one message per request.",
+            "items": {
+              "$ref": "#/components/schemas/SaveOrSendMessageItem"
+            }
+          }
+        }
+      },
+      "SaveOrSendMessageItem": {
+        "type": "object",
+        "description": "One message. Conditional rules: at least one of MessageSentToIDs or MessageSentEmailIDs is required; ParentMessageID is required when MessageType is 2, 3 or 4; the CC/BCC Original...UserIDs and ...UserNames fields are required when the matching CC/BCC IDs or emails are sent. Maximum 50 recipients in total across To, CC and BCC.",
+        "required": [
+          "FromUserID",
+          "Priority",
+          "MessageFolder",
+          "MessageType",
+          "MessageSentOriginalToUserIDs",
+          "MessageSentToUserNames"
+        ],
+        "properties": {
+          "Subject": {
+            "type": "string",
+            "description": "Message subject line. Can be empty, but ask the user to confirm before sending a message with no subject. For Reply and Reply All, start the subject with \"RE: \"; for Forward, with \"FW: \".",
+            "maxLength": 256,
+            "nullable": true
+          },
+          "Message": {
+            "type": "string",
+            "description": "Message body in HTML (maximum 5 MB). Can be empty, but ask the user to confirm before sending a message with no body. Use basic formatting only (paragraphs, line breaks, bold, italic, lists and links); no scripts, style blocks or event attributes. For Reply, Reply All and Forward, include the original message below the new text.",
+            "nullable": true,
+            "format": "html"
+          },
+          "FromUserID": {
+            "type": "integer",
+            "format": "int32",
+            "description": "UserID of the sender. Must be the logged-in user's UserID (from the Providers and Staff List API); otherwise the request is rejected and nothing is sent or saved."
+          },
+          "Priority": {
+            "type": "string",
+            "description": "Message priority.",
+            "maxLength": 6,
+            "enum": [
+              "Normal",
+              "High"
+            ]
+          },
+          "ParentMessageID": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ID of the original message being replied to or forwarded. Required when MessageType is 2 (Reply), 3 (Reply All) or 4 (Forward); do not send it for a new message. The original message must be in the sender's mailbox. Get it from the Message Details API; for a message sent through this API, it is the ResponseID.",
+            "nullable": true
+          },
+          "MessageFolder": {
+            "type": "integer",
+            "format": "int32",
+            "description": "What to do with the message: 1 = Send now; 2 = Save as draft (each request saves a new draft).",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "MessageType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Type of message: 1 = New Message; 2 = Reply; 3 = Reply All; 4 = Forward. The API does not add recipients or the original text automatically.",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "PatientID": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ID of the patient this message is about; the message is linked to the patient's chart. The patient must belong to your practice. Send it only for messages to internal users; never when the message has an external email recipient.",
+            "nullable": true
+          },
+          "MessageSentToIDs": {
+            "type": "string",
+            "description": "Comma-separated UserIDs of internal To recipients. Required when MessageSentEmailIDs is not sent. Get the UserIDs from the Get User and Emails API (recipient type Provider = 1 or Staff = 0).",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "MessageSentEmailIDs": {
+            "type": "string",
+            "description": "Comma-separated external email addresses of To recipients. Required when MessageSentToIDs is not sent. Each address must be valid and no longer than 254 characters. Use Email (-2) entries from the Get User and Emails API, or addresses entered by the user.",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "MessageSentOriginalToUserIDs": {
+            "type": "string",
+            "description": "All To recipients combined, comma-separated: UserIDs for internal users and email addresses for external recipients. Must contain exactly the recipients sent in MessageSentToIDs and MessageSentEmailIDs.",
+            "maxLength": 4000
+          },
+          "MessageSentToUserNames": {
+            "type": "string",
+            "description": "Display names of all To recipients, semicolon-separated (names may contain commas), in the same order as MessageSentOriginalToUserIDs. Use the display name from the Get User and Emails API; for an email address entered by the user, use the address itself.",
+            "maxLength": 4000
+          },
+          "MessageSentCCIDs": {
+            "type": "string",
+            "description": "Comma-separated UserIDs of internal CC recipients. Get the UserIDs from the Get User and Emails API (recipient type Provider = 1 or Staff = 0).",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "MessageSentCCEmailIDs": {
+            "type": "string",
+            "description": "Comma-separated external email addresses of CC recipients. Each address must be valid and no longer than 254 characters. Use Email (-2) entries from the Get User and Emails API, or addresses entered by the user.",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "MessageSentOriginalCCUserIDs": {
+            "type": "string",
+            "description": "All CC recipients combined, comma-separated: UserIDs and email addresses. Must contain exactly the recipients in MessageSentCCIDs and MessageSentCCEmailIDs. Required when either of them is sent.",
+            "maxLength": 4000,
+            "nullable": true
+          },
+          "MessageSentCCUserNames": {
+            "type": "string",
+            "description": "Display names of all CC recipients, semicolon-separated, in the same order as MessageSentOriginalCCUserIDs. Required when MessageSentCCIDs or MessageSentCCEmailIDs is sent.",
+            "maxLength": 4000,
+            "nullable": true
+          },
+          "MessageSentBCCIDs": {
+            "type": "string",
+            "description": "Comma-separated UserIDs of internal BCC recipients. Get the UserIDs from the Get User and Emails API (recipient type Provider = 1 or Staff = 0).",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "MessageSentBCCEmailIDs": {
+            "type": "string",
+            "description": "Comma-separated external email addresses of BCC recipients. Each address must be valid and no longer than 254 characters. Use Email (-2) entries from the Get User and Emails API, or addresses entered by the user.",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "MessageSentOriginalBCCUserIDs": {
+            "type": "string",
+            "description": "All BCC recipients combined, comma-separated: UserIDs and email addresses. Must contain exactly the recipients in MessageSentBCCIDs and MessageSentBCCEmailIDs. Required when either of them is sent.",
+            "maxLength": 4000,
+            "nullable": true
+          },
+          "MessageSentBCCUserNames": {
+            "type": "string",
+            "description": "Display names of all BCC recipients, semicolon-separated, in the same order as MessageSentOriginalBCCUserIDs. Required when MessageSentBCCIDs or MessageSentBCCEmailIDs is sent.",
+            "maxLength": 4000,
+            "nullable": true
+          }
+        }
+      },
+      "SaveOrSendMessageResponse": {
+        "type": "object",
+        "properties": {
+          "RequestExecutionStatus": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+              0,
+              -2
+            ],
+            "description": "0 = Success; -2 = business rule failure."
+          },
+          "ResponseID": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ID of the message that was sent or saved as a draft. Store it, for example as the ParentMessageID of a later reply."
+          },
+          "ErrorMessage": {
+            "type": "string",
+            "nullable": true,
+            "description": "Explains a business rule failure. Ignore when RequestExecutionStatus = 0."
+          }
+        }
+      }
+    }
+  },
+  "x-related-apis": [
+    {
+      "name": "Get User and Emails API",
+      "endpoint": "{BaseURL}/EHR_Messages_API/EMRMessages/GetEMRInternalUsersOREMailExistsListBasedOnUserRollTypeForNewMessageCompositionOptimzation",
+      "usedFor": "Internal users and external email contacts for the To, CC and BCC fields."
+    },
+    {
+      "name": "Providers and Staff List API",
+      "endpoint": "{BaseURL}/EHR_Users_API/EhrUsers/GetAllProvidersAndStaffList",
+      "usedFor": "The logged-in user's UserID for FromUserID."
+    },
+    {
+      "name": "Message Details API",
+      "endpoint": "{BaseURL}/EHR_Messages_ViewMessages/EHRViewMessages/GetMessageInfoOfSelectedMessage",
+      "usedFor": "The original message ID for ParentMessageID."
+    }
+  ]
+}
