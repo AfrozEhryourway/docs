@@ -1,0 +1,1462 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EHRYourWay Patient Demographics API",
+    "version": "4.0",
+    "description": "Third-party API for EHRYourWay.com, provided by Adaptamed LLC. Use it to create a new patient or update an existing patient's demographics.",
+    "contact": {
+      "name": "EHRYourWay Support",
+      "email": "support@ehryourway.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "{baseUrl}",
+      "description": "Host only (no path, no trailing slash), supplied during onboarding.",
+      "variables": {
+        "baseUrl": {
+          "default": "https://api.example.com",
+          "description": "Production Base URL supplied during onboarding."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": [],
+      "clientId": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Patient Demographics",
+      "description": "Create and update patient demographics."
+    }
+  ],
+  "paths": {
+    "/EHR_Demographics_MainData/MainDataController/MainDataFieldsInsertOrUpdate_V3": {
+      "post": {
+        "tags": [
+          "Patient Demographics"
+        ],
+        "operationId": "saveOrUpdatePatientDemographics",
+        "summary": "Save or update patient",
+        "description": "Creates a new patient or updates an existing patient's demographics for the practice of the authenticated user. One request saves one patient: name and identity, contact details, communication preferences, home address, status, linked providers and referral sources, categories and other chart information.\n\n**`PersonID` decides the action:** send 0 (or leave it out) to create a new patient, or send the ID of an existing patient to update that patient. `ResponseID` returns the patient ID in both cases.\n\n> **Safe retry:** the patient can be saved even when the response is not a success (for example HTTP 500 after the save). Never resend a create request automatically after a timeout or HTTP 500. Search for the patient first and, if found, send an update instead.\n\n**Request rules**\n- **Updating a patient:** send the complete record with every current value, not only the changed fields. Fields left out can be saved as empty or default values. Send the current `HomeAddressID`.\n- **Dates:** send all dates as `MM/DD/YYYY`. DateofBirth and DOD must use a year from 1900 to 2099. DateofBirth and SOFDate must not be after CurrentDate. DOD must be after DateofBirth.\n- **Status:** an empty or 0 PatientStatusTypeID is saved as 1 (Active). Send StatusDate for Inactive (2) and DOD for Deceased (4).\n- **Home address checks:** when HomeCountry is US or empty, HomeZipCode must have 5 or 9 digits and HomeState must be a valid two-letter state code (checked when the field is enabled for the practice).\n- **Practice setup:** many checks run only when the related field is enabled in the practice's demographics setup (for example ZIP Code, State or External MR Number).\n- **Duplicates:** when the related field is enabled, the API rejects an SSNumber, PatientPUID or ExternalMRNumber that another patient already has. Custom fields marked \"do not allow duplicates\" are also checked.\n- **Communication preferences:** a preference set to true needs its contact detail (Email needs EMail, Letter needs the home address, a phone preference needs that phone number, Text Message needs at least one phone number).\n- **Providers:** send each linked provider in `PhysiciansModellist`, plus the matching single-value field. When you unlink a provider in an update, add it to `PhysiciansRemovedReasonsList`.\n- **Sensitive chart:** when IsSensitive is true, only the users and roles in isSensitiveLinkedUsersModelList can open the chart.\n- **Client-side checks:** the API does not check these, so validate before sending: names use letters, period, hyphen and single quote only; phone numbers must not be all the same digit; email addresses must be valid; Last4DigitsSSN is 4 digits; HomeStreet1 and HomeStreet2 must not contain a PO Box.\n- **Data types:** a field with the wrong type (for example text in an Integer field) may be ignored and saved as its default. Unknown field names are ignored without an error.\n- **Follow-up actions:** after a successful save, EHRYourWay runs background steps (for example messages to linked providers and practice chart rules). They do not change the response.\n\nAll sample values are test values. Never use real patient or user data in examples, logs or support requests.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientDemographicsRequest"
+              },
+              "examples": {
+                "create": {
+                  "summary": "Create a patient (PersonID = 0)",
+                  "value": {
+                    "PersonID": 0,
+                    "DataSource": 3,
+                    "CurrentDate": "11/29/2026",
+                    "LastName": "Testpatient",
+                    "FirstName": "Alex",
+                    "DateofBirth": "04/15/1985",
+                    "EMail": "test.contact@example.com",
+                    "HomeStreet1": "100 Test Street",
+                    "HomeCity": "Testville",
+                    "HomeState": "OH",
+                    "HomeZipCode": "43001",
+                    "PrimaryProvider": 90024,
+                    "PhysiciansModellist": [
+                      {
+                        "user_id": 90024,
+                        "Referaltype": 1,
+                        "ProviderRelationId": 17,
+                        "ProviderRelationName": "Assigned Physician"
+                      }
+                    ]
+                  }
+                },
+                "update": {
+                  "summary": "Update a patient (PersonID > 0)",
+                  "description": "Records a change of address and a new assigned provider. In a real update, also send every other current value of the patient.",
+                  "value": {
+                    "PersonID": 90213,
+                    "HomeAddressID": 90410,
+                    "DataSource": 3,
+                    "CurrentDate": "11/29/2026",
+                    "LastName": "Testpatient",
+                    "FirstName": "Alex",
+                    "DateofBirth": "04/15/1985",
+                    "EMail": "test.contact@example.com",
+                    "HomeStreet1": "200 Sample Avenue",
+                    "HomeCity": "Testville",
+                    "HomeState": "OH",
+                    "HomeZipCode": "43002",
+                    "HomeCountry": "US",
+                    "AddressChangeOrCorrection": 2,
+                    "AddressEffectiveDate": "11/29/2026",
+                    "PatientStatusTypeID": "1",
+                    "PriviousPatientStatusTypeID": "1",
+                    "PrimaryProvider": 90045,
+                    "SavedAssignedProvider": 90024,
+                    "PhysiciansModellist": [
+                      {
+                        "user_id": 90045,
+                        "Referaltype": 1,
+                        "ProviderRelationId": 17,
+                        "ProviderRelationName": "Assigned Physician"
+                      }
+                    ],
+                    "PhysiciansRemovedReasonsList": [
+                      {
+                        "user_id": 90024,
+                        "Referaltype": 1,
+                        "ProviderLinkedInfoID": 90620,
+                        "ProviderRemovedReason": "Provider changed at patient request"
+                      }
+                    ],
+                    "Patient_CategoryIDs": "90301",
+                    "PatientCategoryID": 90301
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request processed. Check `RequestExecutionStatus`: 0 = saved, -2 = rejected (business rule), -3 = confirmation needed. Nothing is saved for -2 or -3.\n\nBusiness rule failures return HTTP 200 with `RequestExecutionStatus` = -2 and nothing is saved. Messages are returned exactly as shown:\n\n| Message | When it occurs | What to do |\n|---|---|---|\n| WorkPhoneWithExt Length Should Not Be Greater Than 6 | WorkPhoneWithExt is longer than 6 characters. | Send 6 characters or fewer. |\n| DateofBirth is not Valid. | DateofBirth is not MM/DD/YYYY or the year is outside 1900-2099. | Send a valid date in MM/DD/YYYY. |\n| DOD is not Valid. | DOD is not MM/DD/YYYY or the year is outside 1900-2099. | Send a valid date in MM/DD/YYYY. |\n| Data Source is Mandatory. | DataSource is missing or 0. | Send DataSource = 3. |\n| EMRWebWCFPrimaryExternalURL is Mandatory. | The practice service address was not added to the request. | Contact support with the request timestamp. |\n| Please Enter Valid Zip. | US address: HomeZipCode does not have 5 or 9 digits. ResponseID = 13. | Correct HomeZipCode. |\n| State should contain only State Codes. For Ex:- OH AL NY | US address: HomeState is not a valid state code. ResponseID = 12. | Send a two-letter US state code. |\n| Date of Birth Should not be Future Date. | DateofBirth is after CurrentDate. | Correct DateofBirth. |\n| Please Enter Signature on the File in MM/DD/YYYY Format. | SOFDate is not a valid date. | Send SOFDate as MM/DD/YYYY. |\n| Future Dates not Allowed for Signature on the File. | SOFDate is after CurrentDate. | Correct SOFDate. |\n| Signature on the File Date should not be less than DOB. | SOFDate is before DateofBirth. | Correct SOFDate or DateofBirth. |\n| Patient Status Date is not Valid. | StatusDate is not a valid date. | Send StatusDate as MM/DD/YYYY. |\n| Mr. must have Male as Gender / Mrs. must have Female as Gender | Salutation Mr. with Gender 3, or Mrs. with Gender 2. | Match Salutation and Gender. |\n| Deceased Date must be more than Date of Birth | DOD is on or before DateofBirth. | Correct DOD. |\n| Patient SSN Already Exists. | Another patient has the same SSNumber. | Check for an existing chart before creating one. |\n| Patient PUID Already Exists. | Another patient has the same PatientPUID. | Check the PUID. |\n| Entered First Name, Last Name, Date of Birth, Duplicate Chat Identifier, Patient Status details Already Exists. | Duplicate chart identifier checking is on for the practice and a patient with the same details exists. | Change DuplicateChartIdentifier or use the existing chart. |\n| External MR Number Already Exists. | Another patient has the same ExternalMRNumber. | Check ExternalMRNumber. |\n| Communication Preference Selected as Email, but the Email Address is not Entered. | Pat_Comm_Preference_EMail is true and EMail is empty. | Send EMail or set the preference to false. |\n| Communication Preference Selected as Text Message, but the Home Phone and Mobile Phone are not Entered. | Pat_Comm_Preference_SMS is true and all phone numbers are empty. | Send a phone number. |\n| Communication preference Selected as Home Phone, but the Home Phone is not Entered. | Pat_Comm_Preference_Phone is true and HomePhone is empty. | Send HomePhone. |\n| Communication preference Selected as Mobile Phone, but the Mobile Phone is not Entered. | Pat_Comm_Preference_CellPhone is true and CellPhone is empty. | Send CellPhone. |\n| Communication preference Selected as Work Phone, but Work Phone is not Entered. | Pat_Comm_Preference_WorkPhone is true and WorkPhone is empty. | Send WorkPhone. |\n| Communication Preference Selected as Letter, but the Street / Zip Code / City / State is not Entered. | Pat_Comm_Preference_Letter is true and that address field is empty. | Send the missing address field. |\n\nSome practices see \"Primary Phone\" and \"Secondary Phone\" in the phone messages. Checks of SSN, PUID, ZIP code, state and communication preferences run only when the related field is enabled for the practice.\n\n**Confirmations (`RequestExecutionStatus` = -3)** mean nothing was saved yet. Show the message to the user; if they agree, resend the same request with the flag set to false:\n\n| Message | When it occurs | Resend with |\n|---|---|---|\n| Street 1 Address exceeds 30 characters... | IsConfirmationRequired is true and HomeStreet1 is longer than 30 characters. | `IsConfirmationRequired` = false |\n| City exceeds 30 characters... | IsConfirmationRequired is true and HomeCity is longer than 30 characters. | `IsConfirmationRequired` = false |\n| Street 1 Address & City exceeds 30 characters... | Both of the above. | `IsConfirmationRequired` = false |\n| (ZIP code message) Click on Yes, to Continue | IsConfirmationRequiredForZIPCode is true and the US ZIP code and state do not match. ConfirmationType = 2. | `IsConfirmationRequiredForZIPCode` = false |\n| Client's zip code may be eligible for below Grant(s)... | The grant zone check is on and HomeZipCode matches a grant. Returned in ErrorMessage. | `CheckZipValidationForGrants` = false |",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemographicsResponse"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "Patient saved",
+                    "value": {
+                      "RequestExecutionStatus": 0,
+                      "ErrorMessage": null,
+                      "ResponseID": 90213,
+                      "confirmationModelList": null,
+                      "MultipleResponseID": null
+                    }
+                  },
+                  "businessRuleFailure": {
+                    "summary": "Business rule failure (duplicate SSN)",
+                    "value": {
+                      "RequestExecutionStatus": -2,
+                      "ErrorMessage": "Patient SSN Already Exists.",
+                      "ResponseID": 0
+                    }
+                  },
+                  "confirmationNeeded": {
+                    "summary": "Confirmation needed (street too long)",
+                    "value": {
+                      "RequestExecutionStatus": -3,
+                      "confirmationModelList": [
+                        {
+                          "ConformationMessage": "Street 1 Address exceeds 30 characters.<br>It may not be displayed in CMS 1500 (Box 5 & 7).<br>Still do you want to continue?"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Returned as **plain text** (no JSON object). Nothing is saved.\n\n| Message | When it occurs | What to do |\n|---|---|---|\n| Please Provide Valid Inputs. | The request body is missing or could not be read as JSON. | Send a valid JSON body. |\n| Practice ID Required. | The practice could not be identified from the request. | Check your token and client_id. If it continues, contact support. |\n| DB server Name Required. | The practice data location could not be identified from the request. | Contact support with the request timestamp. |",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Please Provide Valid Inputs."
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized. Access token is missing, invalid or expired, or the client_id header is missing or wrong. Obtain a valid access token and retry."
+          },
+          "403": {
+            "description": "Forbidden. The client lacks access to this API. Confirm assigned API permissions with support."
+          },
+          "404": {
+            "description": "Not Found. Endpoint unavailable at the requested URL. Verify the Base URL and endpoint path."
+          },
+          "500": {
+            "description": "Internal Server Error. Unexpected server problem. **The patient may already be saved.** Do not resend a create automatically: search for the patient first, then contact support if needed."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "OAuth 2.0 Bearer access token, obtained as described in the EHRYourWay.com OAuth 2.0 Authentication Guide. Tokens expire after 10 minutes."
+      },
+      "clientId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "client_id",
+        "description": "Client ID assigned to you during onboarding."
+      }
+    },
+    "schemas": {
+      "PatientDemographicsRequest": {
+        "type": "object",
+        "description": "One patient. Send only the fields listed here; unknown field names are ignored without an error. On update, send the complete record with every current value, not only the changed fields.",
+        "required": [
+          "DataSource",
+          "CurrentDate",
+          "LastName",
+          "FirstName"
+        ],
+        "properties": {
+          "PersonID": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": 0,
+            "description": "ID of the patient. Send 0 or null to create a new patient. Send the ID of an existing patient to update it; this is the `ResponseID` returned when the patient was created.",
+            "example": 0
+          },
+          "DataSource": {
+            "type": "integer",
+            "enum": [
+              3
+            ],
+            "description": "Source of the record. Always send 3. A value of 0 or less is rejected with \"Data Source is Mandatory.\"",
+            "example": 3
+          },
+          "CurrentDate": {
+            "type": "string",
+            "description": "Today's date in `MM/DD/YYYY` format. The API uses it to check that `DateofBirth` and `SOFDate` are not in the future. If it is missing, those checks are skipped.",
+            "example": "11/29/2026"
+          },
+          "HomeAddressID": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "**Conditional:** required on update. ID of the patient's home address record. On update, send the patient's current HomeAddressID. Send 0 or null on create.",
+            "example": 0
+          },
+          "IsConfirmationRequired": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, the API asks for confirmation (`RequestExecutionStatus` -3) if `HomeStreet1` or `HomeCity` is longer than 30 characters. Resend with false to save anyway."
+          },
+          "IsConfirmationRequiredForZIPCode": {
+            "type": "boolean",
+            "default": true,
+            "description": "When true, the API asks for confirmation (`RequestExecutionStatus` -3) if the US ZIP code and state do not match. Resend with false to save anyway."
+          },
+          "IsCheckPatientEligibleforGrantwhileDemographicsSave": {
+            "type": "boolean",
+            "default": false,
+            "description": "Set to true, together with `CheckZipValidationForGrants`, to check whether `HomeZipCode` is in a grant zone."
+          },
+          "CheckZipValidationForGrants": {
+            "type": "boolean",
+            "default": false,
+            "description": "**Conditional:** required as true to run the grant zone check when `IsCheckPatientEligibleforGrantwhileDemographicsSave` is true. If the ZIP code matches a grant, the API returns `RequestExecutionStatus` -3 with the grant names; resend with false to save."
+          },
+          "IsLNameFNameMNameModified": {
+            "type": "boolean",
+            "default": false,
+            "description": "**Update only.** Set to true when the first, last or middle name changed, so the new name is also applied to the patient's appointments."
+          },
+          "IsAppointmentCommentsModified": {
+            "type": "boolean",
+            "default": false,
+            "description": "**Update only.** Set to true when `AppointmentComments` changed, so the change is also applied to the patient's appointments."
+          },
+          "LastName": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Patient last name. Letters, period (.), hyphen (-) and single quote (') only.",
+            "example": "Testpatient"
+          },
+          "FirstName": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Patient first name. Same characters as LastName.",
+            "example": "Alex"
+          },
+          "MiddleInitial": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 25,
+            "description": "Middle name or initial. Send null or an empty string when not used."
+          },
+          "Salutation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Mr.",
+              "Mrs.",
+              "Ms.",
+              "Dr.",
+              "Mx.",
+              "",
+              null
+            ],
+            "description": "Title before the name. Mr. must have Gender 2 (Male) and Mrs. must have Gender 3 (Female). Send null or an empty string when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `Mr.` | Mr. | Requires Gender 2 (Male) when Gender is sent. |\n| `Mrs.` | Mrs. | Requires Gender 3 (Female) when Gender is sent. |\n| `Ms.` | Ms. | Ms. |\n| `Dr.` | Dr. | Doctor. |\n| `Mx.` | Mx. | Gender-neutral title. |\n| `` | Not used | No salutation. |"
+          },
+          "Suffix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Jr",
+              "Sr",
+              "I",
+              "II",
+              "III",
+              "IV",
+              "V",
+              "",
+              null
+            ],
+            "description": "Name suffix. Send null or an empty string when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `Jr` | Jr | Junior. |\n| `Sr` | Sr | Senior. |\n| `I` | I | The First. |\n| `II` | II | The Second. |\n| `III` | III | The Third. |\n| `IV` | IV | The Fourth. |\n| `V` | V | The Fifth. |\n| `` | Not used | No suffix. |"
+          },
+          "PreferredName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "Name the patient prefers to be called. Send null or an empty string when not used."
+          },
+          "PatientPreviousName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Previous name of the patient. Send null or an empty string when not used."
+          },
+          "PatientNamePronunciation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "How to pronounce the patient's name, for example phonetic spelling. Send null or an empty string when not used."
+          },
+          "PatientExtraName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 15,
+            "description": "Extra flag text shown with the patient name. Send null or an empty string when not used."
+          },
+          "DateofBirth": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10,
+            "description": "Date of birth in `MM/DD/YYYY` format, year 1900-2099. Must not be in the future. Send null or an empty string when not used.",
+            "example": "04/15/1985"
+          },
+          "Gender": {
+            "type": "integer",
+            "enum": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              0
+            ],
+            "default": 0,
+            "description": "Gender. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `2` | Male | Male. |\n| `3` | Female | Female. |\n| `4` | Undifferentiated | Undifferentiated. |\n| `5` | Transgender (F to M) | Transgender, female to male. |\n| `6` | Transgender (M to F) | Transgender, male to female. |\n| `7` | Unknown | Unknown. |\n| `0` | Not used | Gender not recorded. |"
+          },
+          "BirthSex": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "Sex assigned at birth. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Male | Male at birth. |\n| `2` | Female | Female at birth. |\n| `0` | Not used | Birth sex not recorded. |"
+          },
+          "SexforClinicalUse": {
+            "type": "integer",
+            "description": "Sex for clinical use: the ID of an option from the practice's Sex for Clinical Use list. Send 0 when not used."
+          },
+          "GenderIdentity": {
+            "type": "integer",
+            "description": "Gender identity: the ID of an option from the practice's Gender Identity list. Send 0 when not used."
+          },
+          "SexualOrientation": {
+            "type": "integer",
+            "description": "Sexual orientation: the ID of an option from the practice's Sexual Orientation list. Send 0 when not used."
+          },
+          "SexualOrientationDescription": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "Free-text sexual orientation, used when the patient describes it in their own words. Send null or an empty string when not used."
+          },
+          "PreferredPronouns": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 15,
+            "description": "Preferred pronouns, for example \"they/them\". Send null or an empty string when not used."
+          },
+          "SSNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "Social Security Number, format 123-45-6789. When the SSN field is enabled for the practice, the API rejects an SSN that another patient already has. Send null or an empty string when not used."
+          },
+          "Last4DigitsSSN": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4,
+            "description": "Last 4 digits of the SSN, 0001-9999 (keep leading zeros). Send null or an empty string when not used."
+          },
+          "PatientPUID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 250,
+            "description": "Patient unique ID (PUID). Checked for duplicates together with SSNumber. Send null or an empty string when not used."
+          },
+          "ExternalMRNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512,
+            "description": "Medical record number from an external system. When the field is enabled for the practice, the API rejects a number that another patient already has. Send null or an empty string when not used."
+          },
+          "ExternalMRNumberSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512,
+            "description": "System that issued ExternalMRNumber. Send null or an empty string when not used."
+          },
+          "DuplicateIdentifier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "Text that tells this patient apart from another patient with the same name and date of birth. Send null or an empty string when not used."
+          },
+          "DuplicateChartIdentifier": {
+            "type": "integer",
+            "description": "Duplicate chart identifier: the ID of an option from the practice's Duplicate Chart Identifier list. Send 0 when not used."
+          },
+          "MaritalStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256,
+            "default": "Never Married",
+            "description": "Marital status text, as shown in the practice's Marital Status list."
+          },
+          "PatientCitizenShipStatus": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "Citizenship status. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | US Citizen | The patient is a US citizen. |\n| `2` | Non-US Citizen | The patient is not a US citizen. |\n| `0` | Not used | Not recorded. |"
+          },
+          "PatientCompetencyStatus": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "Competency status. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Adult - Competent | Adult who is competent. |\n| `2` | Adult - Not Competent | Adult who is not competent. |\n| `0` | Not used | Not recorded. |"
+          },
+          "PreferredLanguageID": {
+            "type": "integer",
+            "description": "Preferred language: the ID of a language from the practice's language list. Send 0 when not used."
+          },
+          "PreferredLanguage_DeclainedToSpecify": {
+            "type": "boolean",
+            "default": false,
+            "description": "True when the patient declined to state a preferred language."
+          },
+          "PrefCCDALanguageSkill_Code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Language skill code for the preferred language. Send null or an empty string when not used."
+          },
+          "PrefCCDALanguageProficiency_Code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Language proficiency code for the preferred language. Send null or an empty string when not used."
+          },
+          "IsPatient": {
+            "type": "boolean",
+            "default": true,
+            "description": "True for a patient record."
+          },
+          "personType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              0
+            ],
+            "default": 0,
+            "description": "Type of person. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Patient | Patient. |\n| `2` | Non-patient | Non-patient. |\n| `3` | Organization | Organization. |\n| `4` | Service recipient | Service recipient. |\n| `5` | Child | Child. |\n| `6` | Caregiver | Caregiver. |\n| `0` | Not used | Not sent. |"
+          },
+          "HomePhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 13,
+            "description": "Home phone number, for example 555-555-0100. Send null or an empty string when not used."
+          },
+          "HomePhoneStatus": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "Marks HomePhone as primary or secondary. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Primary | Main phone number of the patient. |\n| `2` | Secondary | Other phone number. |\n| `0` | Not used | No status. |"
+          },
+          "HomephonePermissions": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              5,
+              0
+            ],
+            "default": 0,
+            "description": "What may be left on HomePhone. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Voice Message | A voice message may be left. |\n| `2` | Text Message | A text message may be sent. Use with CellphonePermissions and WorkphonePermissions. |\n| `3` | Voice & Text Message | Both are allowed. Use with CellphonePermissions and WorkphonePermissions. |\n| `5` | Declined | The patient declined messages on this phone. |\n| `0` | Not used | No permission recorded. |"
+          },
+          "CellPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 13,
+            "description": "Mobile phone number. Send null or an empty string when not used."
+          },
+          "CellPhoneStatus": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "Marks CellPhone as primary or secondary. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Primary | Main phone number of the patient. |\n| `2` | Secondary | Other phone number. |\n| `0` | Not used | No status. |"
+          },
+          "CellphonePermissions": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              5,
+              0
+            ],
+            "default": 0,
+            "description": "What may be left on CellPhone. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Voice Message | A voice message may be left. |\n| `2` | Text Message | A text message may be sent. Use with CellphonePermissions and WorkphonePermissions. |\n| `3` | Voice & Text Message | Both are allowed. Use with CellphonePermissions and WorkphonePermissions. |\n| `5` | Declined | The patient declined messages on this phone. |\n| `0` | Not used | No permission recorded. |"
+          },
+          "WorkPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 13,
+            "description": "Work phone number. Send null or an empty string when not used."
+          },
+          "WorkPhoneWithExt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 6,
+            "description": "Work phone extension. Longer values are rejected. Send null or an empty string when not used."
+          },
+          "WorkPhoneStatus": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "Marks WorkPhone as primary or secondary. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Primary | Main phone number of the patient. |\n| `2` | Secondary | Other phone number. |\n| `0` | Not used | No status. |"
+          },
+          "WorkphonePermissions": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              5,
+              0
+            ],
+            "default": 0,
+            "description": "What may be left on WorkPhone. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Voice Message | A voice message may be left. |\n| `2` | Text Message | A text message may be sent. Use with CellphonePermissions and WorkphonePermissions. |\n| `3` | Voice & Text Message | Both are allowed. Use with CellphonePermissions and WorkphonePermissions. |\n| `5` | Declined | The patient declined messages on this phone. |\n| `0` | Not used | No permission recorded. |"
+          },
+          "FaxNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 13,
+            "description": "Fax number, for example 111-111-1111. Send null or an empty string when not used."
+          },
+          "EMail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 70,
+            "description": "Primary email address. Send null or an empty string when not used.",
+            "example": "test.contact@example.com"
+          },
+          "SecondaryEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 70,
+            "description": "Second email address. Send null or an empty string when not used."
+          },
+          "HasPermissionToLeaveMessage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256,
+            "description": "Where messages may be left: comma-separated codes, for example \"1,4\". Send null or an empty string when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Cell Phone | Messages may be left on CellPhone. |\n| `2` | Home Phone | Messages may be left on HomePhone. |\n| `3` | Work Phone | Messages may be left on WorkPhone. |\n| `4` | Email | Messages may be sent to EMail. |\n| `5` | Do Not Leave a Message | Do not leave messages. Send it alone. |"
+          },
+          "Pat_Comm_Preference_Phone": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefers a call on HomePhone. Requires HomePhone."
+          },
+          "Pat_Comm_Preference_CellPhone": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefers a call on CellPhone. Requires CellPhone."
+          },
+          "Pat_Comm_Preference_WorkPhone": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefers a call on WorkPhone. Requires WorkPhone."
+          },
+          "Pat_Comm_Preference_EMail": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefers email. Requires EMail."
+          },
+          "Pat_Comm_Preference_Letter": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefers a letter. Requires HomeStreet1, HomeCity, HomeState and HomeZipCode."
+          },
+          "Pat_Comm_Preference_SMS": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefers text messages. Requires at least one of HomePhone, CellPhone or WorkPhone."
+          },
+          "Pat_Comm_Preference_DoNotLeaveAVoiceMail": {
+            "type": "boolean",
+            "default": false,
+            "description": "Do not leave a voice mail."
+          },
+          "Pat_Comm_Preference_DeclinedToReceiveMsgs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Patient declined to receive messages. When true, send all other preferences as false."
+          },
+          "PreferredContactMethod": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ]
+            },
+            "description": "Preferred methods of contact, as an array of codes, for example [1, 3]. Send an empty array or null when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Text Message | Contact by text message. |\n| `2` | Phone Call | Contact by phone call. |\n| `3` | Email | Contact by email. |"
+          },
+          "IsDonotsendapptreminderMailsOrSMS": {
+            "type": "boolean",
+            "default": false,
+            "description": "True to stop appointment reminder emails and text messages to the patient."
+          },
+          "IsDonotsendintimationMailsOrSMSwhenFormsOrDocumentsuploaded": {
+            "type": "boolean",
+            "default": false,
+            "description": "True to stop emails and text messages that tell the patient a form or document was uploaded."
+          },
+          "PatientTimeZone": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              0
+            ],
+            "default": 0,
+            "description": "Patient time zone. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | PST | Pacific time. |\n| `2` | CST | Central time. |\n| `3` | MST | Mountain time. |\n| `4` | EST | Eastern time. |\n| `0` | Not used | No time zone. |"
+          },
+          "HomeStreet1": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Street address line 1. Do not enter a PO Box. Send null or an empty string when not used.",
+            "example": "100 Test Street"
+          },
+          "HomeStreet2": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Street address line 2. Send null or an empty string when not used."
+          },
+          "HomeCity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "City. Send null or an empty string when not used.",
+            "example": "Testville"
+          },
+          "HomeState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2,
+            "description": "Two-letter US state code, for example OH. Saved in upper case. For a US address it must be a valid state code. Send null or an empty string when not used.",
+            "example": "OH"
+          },
+          "HomeZipCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10,
+            "description": "ZIP code: 5 digits, or 9 digits with or without a hyphen (12345-6789). Send null or an empty string when not used.",
+            "example": "43001"
+          },
+          "HomeCountry": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16,
+            "default": "US",
+            "description": "Country code. US address checks apply when it is US or empty."
+          },
+          "County": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "County of the home address, from the practice's county list. Send null or an empty string when not used."
+          },
+          "AddressChangeOrCorrection": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              0
+            ],
+            "default": 0,
+            "description": "**Update only.** Required when the home address changed. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Correction | The previous address was wrong and is corrected. |\n| `2` | Change of Address | The patient moved. Send AddressEffectiveDate. |\n| `0` | Not used | Address not changed. |"
+          },
+          "AddressEffectiveDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "**Update only.** Date the address change takes effect, `MM/DD/YYYY`. Required when AddressChangeOrCorrection is sent. Send null or an empty string when not used."
+          },
+          "PatientStatusTypeID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": "1",
+            "description": "Patient status code, sent as text, for example \"1\". Defaults to 1 (Active) when empty or 0. Practices can define more statuses; use only codes in the practice's status list.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Active | Active patient. Used when the field is empty or 0. |\n| `2` | Inactive | Inactive patient. Send StatusDate. |\n| `3` | Deleted | Chart marked as deleted. |\n| `4` | Deceased | Deceased patient. Send DOD. |\n| `85` | Pending | Pending patient. |"
+          },
+          "PriviousPatientStatusTypeID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "**Update only.** Status before this change. When the status changes and the Reason field is not enabled for the practice, ReasonforMakingInactive is cleared. Send null when not used. Note the spelling: `Privious`."
+          },
+          "PatientSubStatusID": {
+            "type": "integer",
+            "description": "Sub-status: the ID of an option from the practice's sub-status list for the selected status. Send 0 when not used."
+          },
+          "StatusDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10,
+            "description": "**Conditional:** required when PatientStatusTypeID is 2 (Inactive). Date of the status, `MM/DD/YYYY`. Send null or an empty string when not used."
+          },
+          "DOD": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10,
+            "description": "**Conditional:** required when PatientStatusTypeID is 4 (Deceased). Deceased date, `MM/DD/YYYY`, year 1900-2099. Must be after DateofBirth and not in the future. Send null or an empty string when not used."
+          },
+          "ReasonforMakingInactive": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 250,
+            "description": "Reason for the status change. Send null or an empty string when not used."
+          },
+          "InactiveChart": {
+            "type": "boolean",
+            "default": false,
+            "description": "Inactive chart flag. On update, send the current value."
+          },
+          "BlockNewAppt": {
+            "type": "boolean",
+            "default": false,
+            "description": "True to block new appointments for the patient."
+          },
+          "SOClientActiveLevel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5,
+            "description": "Client active level code. Send null or an empty string when not used."
+          },
+          "SOFDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10,
+            "description": "Signature on File date, `MM/DD/YYYY`. Must not be in the future or before DateofBirth. This API checks the value but does not store it. Send null or an empty string when not used."
+          },
+          "PrimaryProvider": {
+            "type": "integer",
+            "description": "Assigned provider: the user ID of an internal provider of the practice. Also send a PhysiciansModellist entry with Referaltype 1. Send 0 when not used.",
+            "example": 90024
+          },
+          "SavedAssignedProvider": {
+            "type": "integer",
+            "description": "**Update only.** Assigned provider before this change. Send 0 when not used."
+          },
+          "ReferredBy": {
+            "type": "integer",
+            "description": "Referral source (referring organization): its ID. Also send a PhysiciansModellist entry with Referaltype 2. Send 0 when not used."
+          },
+          "referralOrganizationType": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "default": 0,
+            "description": "**Conditional:** required when ReferredBy is sent. Type of ReferredBy. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `0` | Not used | Not sent. |\n| `1` | Outside person or organization | The ID is an outside provider or organization. In PhysiciansModellist, send it as OutSidePersonID. |\n| `2` | Internal user | The ID is a user of the practice. In PhysiciansModellist, send it as user_id. |"
+          },
+          "OrganizationContactInfoID": {
+            "type": "integer",
+            "description": "Contact person at the referring organization: the ID of the organization contact. Send 0 when not used."
+          },
+          "ReferralCategoryID": {
+            "type": "integer",
+            "description": "Category of the referral source. Send 0 when not used."
+          },
+          "PatientDemographicsReferralProviderID": {
+            "type": "integer",
+            "description": "Referring person: their ID. Also send a PhysiciansModellist entry with Referaltype 3. Send 0 when not used."
+          },
+          "referralPersonType": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "default": 0,
+            "description": "**Conditional:** required when PatientDemographicsReferralProviderID is sent. Type of PatientDemographicsReferralProviderID. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `0` | Not used | Not sent. |\n| `1` | Outside person or organization | The ID is an outside provider or organization. In PhysiciansModellist, send it as OutSidePersonID. |\n| `2` | Internal user | The ID is a user of the practice. In PhysiciansModellist, send it as user_id. |"
+          },
+          "ReferralOtherId": {
+            "type": "integer",
+            "description": "Referral source - other: its ID. Also send a PhysiciansModellist entry with Referaltype 4. Send 0 when not used."
+          },
+          "referralOtherPreferencesType": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "default": 0,
+            "description": "**Conditional:** required when ReferralOtherId is sent. Type of ReferralOtherId. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `0` | Not used | Not sent. |\n| `1` | Outside person or organization | The ID is an outside provider or organization. In PhysiciansModellist, send it as OutSidePersonID. |\n| `2` | Internal user | The ID is a user of the practice. In PhysiciansModellist, send it as user_id. |"
+          },
+          "MultiReferralSourcesList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MultiReferralSource"
+            },
+            "description": "Several referral sources, used when the practice allows more than one. Send an empty array or null when not used."
+          },
+          "isMultipleReferralAvailable": {
+            "type": "boolean",
+            "default": false,
+            "description": "**Conditional:** required as true when MultiReferralSourcesList is sent. "
+          },
+          "PhysiciansModellist": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PhysicianLink"
+            },
+            "description": "All providers and referral sources linked to the patient. Every linked provider must be sent here as well as in its single-value field (PrimaryProvider, ReferredBy, PatientDemographicsReferralProviderID or ReferralOtherId). Send an empty array when not used."
+          },
+          "PhysiciansRemovedReasonsList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PhysicianRemoved"
+            },
+            "description": "**Update only.** Providers unlinked in this update, with the reason. Send an empty array when not used."
+          },
+          "multipleStaffList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StaffLink"
+            },
+            "description": "Staff (non-provider users) linked to the patient. Send an empty array or null when not used."
+          },
+          "facilityIDs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048,
+            "description": "Default office locations: comma-separated facility IDs, for example \"90501,90502\". Send null or an empty string when not used."
+          },
+          "removedFacilityIds": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "**Update only.** Comma-separated facility IDs removed from facilityIDs in this update. Send null or an empty string when not used."
+          },
+          "isLinkProviderBasedondefaultoffloc": {
+            "type": "boolean",
+            "default": false,
+            "description": "True to also link the active providers of the facilities in facilityIDs as additional providers, and unlink those of removedFacilityIds."
+          },
+          "PCPNameFreeText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Primary care provider name, free text. Send null or an empty string when not used."
+          },
+          "PCPTelephoneFreeText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 13,
+            "description": "Primary care provider phone, free text. Send null or an empty string when not used."
+          },
+          "PCPAddressFreeText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Primary care provider address, free text. Send null or an empty string when not used."
+          },
+          "Outpatient_Therapist": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128,
+            "description": "Outpatient therapist name. Send null or an empty string when not used."
+          },
+          "Outpatient_Medication_Provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128,
+            "description": "Outpatient medication provider name. Send null or an empty string when not used."
+          },
+          "Patient_CategoryIDs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Patient (client) categories: comma-separated category IDs, for example \"90301,90302\". Send null or an empty string when not used."
+          },
+          "PatientCategoryID": {
+            "type": "integer",
+            "description": "One of the IDs in Patient_CategoryIDs. Send 0 when not used."
+          },
+          "BillingCategoryLinkedtoPatientList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BillingCategoryLink"
+            },
+            "description": "Billing categories with start and end dates. Send an empty array or null when not used."
+          },
+          "Grants_Details_InfoIDs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048,
+            "description": "Grants linked to the patient: comma-separated grant IDs. Send null or an empty string when not used."
+          },
+          "Comments": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512,
+            "description": "General comments. Send null or an empty string when not used."
+          },
+          "AppointmentComments": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256,
+            "description": "Comments shown with the patient's appointments. Send null or an empty string when not used."
+          },
+          "BillingComments": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256,
+            "description": "Billing comments. Send null or an empty string when not used."
+          },
+          "CriminalJusticeNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Criminal justice number. Send null or an empty string when not used."
+          },
+          "CaseNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512,
+            "description": "Case number. Send null or an empty string when not used."
+          },
+          "CountyClientNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10,
+            "description": "County client number. Digits only. Send null or an empty string when not used."
+          },
+          "ReferralSourceCountyInfoID": {
+            "type": "integer",
+            "description": "Referral source county: the ID from the practice's county list. Send 0 when not used."
+          },
+          "ReferToCountyInfoID": {
+            "type": "integer",
+            "description": "Refer-to county: the ID from the practice's county list. Send 0 when not used."
+          },
+          "Grade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Student grade. Send null or an empty string when not used."
+          },
+          "SchoolDistrictInfoID": {
+            "type": "integer",
+            "description": "School and district: the ID from the practice's school list. Send 0 when not used."
+          },
+          "intAllowMyDatatoViewUsingThirdPartyApplication": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              0
+            ],
+            "default": 0,
+            "description": "Whether the patient allows a third-party application to view their data. Send 0 when not used.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Yes | The patient allows access. Send ThirdPartyAccessId. |\n| `2` | No | The patient does not allow access. |\n| `3` | Unspecified | The patient did not say. |\n| `0` | Not used | Not recorded. |"
+          },
+          "ThirdPartyAccessId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16,
+            "description": "Access ID for the third-party application. Send null or an empty string when not used."
+          },
+          "IsSensitive": {
+            "type": "boolean",
+            "default": false,
+            "description": "True to restrict the chart to the users in isSensitiveLinkedUsersModelList."
+          },
+          "isSensitiveLinkedUsersModelList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SensitiveChartUser"
+            },
+            "description": "**Conditional:** required (at least one entry) when IsSensitive is true. Users or roles allowed to open the chart. Send an empty array when not used."
+          },
+          "SensitiveLinkedDeniedUsersModelList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SensitiveChartUser"
+            },
+            "description": "Users or roles denied access to the chart. Read only when IsSensitive is true. Send an empty array when not used."
+          },
+          "SensitiveChartOwnersList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SensitiveChartUser"
+            },
+            "description": "Owners of the sensitive chart. Read only when IsSensitive is true. Send an empty array when not used."
+          }
+        }
+      },
+      "PhysicianLink": {
+        "type": "object",
+        "description": "One linked provider or referral source. Each entry must have a user_id, OutSidePersonID or PatientID greater than 0, otherwise it is skipped.",
+        "required": [
+          "Referaltype"
+        ],
+        "properties": {
+          "Referaltype": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              9
+            ],
+            "description": "How the person is linked.\n\n| Referaltype | Definition | ProviderRelationId | Description |\n|---|---|---|---|\n| `1` | Assigned Provider | 17 (Assigned Physician) | Same user as PrimaryProvider. Use user_id. |\n| `2` | Referring Organization | 15 (Consultant) | Same as ReferredBy or an entry of MultiReferralSourcesList. |\n| `3` | Referring Person | 15 (Consultant) | Same as PatientDemographicsReferralProviderID. |\n| `4` | Referral Source - Other | 33 (Other) | Same as ReferralOtherId. |\n| `5` | Additional Provider | Relationship chosen by the user | Other providers linked to the patient. |\n| `6` | Medical PCP Person | 25 (Medical PCP) | Primary care provider (person). |\n| `7` | Medical PCP Entity | 25 (Medical PCP) | Primary care provider (organization). Use OutSidePersonID. |\n| `9` | Preferred Provider | Not sent | Preferred internal provider. Use user_id. |",
+            "example": 1
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "**Conditional:** required for an internal provider. User ID of an internal provider. Send 0 when not used.",
+            "example": 90024
+          },
+          "OutSidePersonID": {
+            "type": "integer",
+            "description": "**Conditional:** required for an outside person. ID of an outside provider or organization. Send 0 when not used."
+          },
+          "PatientID": {
+            "type": "integer",
+            "description": "ID of a patient who is the referring person. Send 0 when not used."
+          },
+          "ProviderRelationId": {
+            "type": "integer",
+            "description": "Relationship of the person to the patient. See the Referaltype table for the value used with each Referaltype. Send 0 when not used.",
+            "example": 17
+          },
+          "ProviderRelationName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the relationship, for example \"Assigned Physician\". Send null or an empty string when not used.",
+            "example": "Assigned Physician"
+          },
+          "ProviderLinkedInfoID": {
+            "type": "integer",
+            "description": "**Update only.** ID of the existing link, to keep it instead of creating a new one. Send 0 when not used."
+          }
+        }
+      },
+      "PhysicianRemoved": {
+        "type": "object",
+        "required": [
+          "Referaltype"
+        ],
+        "properties": {
+          "Referaltype": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              9
+            ],
+            "description": "How the removed person was linked.\n\n| Referaltype | Definition | ProviderRelationId | Description |\n|---|---|---|---|\n| `1` | Assigned Provider | 17 (Assigned Physician) | Same user as PrimaryProvider. Use user_id. |\n| `2` | Referring Organization | 15 (Consultant) | Same as ReferredBy or an entry of MultiReferralSourcesList. |\n| `3` | Referring Person | 15 (Consultant) | Same as PatientDemographicsReferralProviderID. |\n| `4` | Referral Source - Other | 33 (Other) | Same as ReferralOtherId. |\n| `5` | Additional Provider | Relationship chosen by the user | Other providers linked to the patient. |\n| `6` | Medical PCP Person | 25 (Medical PCP) | Primary care provider (person). |\n| `7` | Medical PCP Entity | 25 (Medical PCP) | Primary care provider (organization). Use OutSidePersonID. |\n| `9` | Preferred Provider | Not sent | Preferred internal provider. Use user_id. |",
+            "example": 1
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "**Conditional:** for an internal provider. User ID of the removed internal provider. Send 0 when not used."
+          },
+          "OutSidePersonID": {
+            "type": "integer",
+            "description": "**Conditional:** for an outside person. ID of the removed outside provider or organization. Send 0 when not used."
+          },
+          "ProviderLinkedInfoID": {
+            "type": "integer",
+            "description": "ID of the link that was removed. Send 0 when not used."
+          },
+          "ProviderRemovedReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Reason the provider was removed. Send null or an empty string when not used."
+          }
+        }
+      },
+      "MultiReferralSource": {
+        "type": "object",
+        "description": "An entry is saved only when OutSidePersonID and ReferalSourceCategoryID are both greater than 0.",
+        "required": [
+          "OutSidePersonID",
+          "ReferralOrganizationType",
+          "ReferalSourceCategoryID"
+        ],
+        "properties": {
+          "OutSidePersonID": {
+            "type": "integer",
+            "description": "ID of the referral source."
+          },
+          "ReferralOrganizationType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "Type of the referral source.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | Outside person or organization | The ID is an outside provider or organization. In PhysiciansModellist, send it as OutSidePersonID. |\n| `2` | Internal user | The ID is a user of the practice. In PhysiciansModellist, send it as user_id. |"
+          },
+          "ReferalSourceCategoryID": {
+            "type": "integer",
+            "description": "Category of the referral source."
+          }
+        }
+      },
+      "BillingCategoryLink": {
+        "type": "object",
+        "required": [
+          "CategoryID"
+        ],
+        "properties": {
+          "CategoryID": {
+            "type": "integer",
+            "description": "ID of the billing category."
+          },
+          "CategoryStartDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Start date, `MM/DD/YYYY`. Send null or an empty string when not used."
+          },
+          "CategoryEndDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "End date, `MM/DD/YYYY`, not before CategoryStartDate. Send null or an empty string when not used."
+          }
+        }
+      },
+      "StaffLink": {
+        "type": "object",
+        "required": [
+          "UserID"
+        ],
+        "properties": {
+          "UserID": {
+            "type": "integer",
+            "description": "User ID of a staff member (non-provider user) of the practice."
+          }
+        }
+      },
+      "SensitiveChartUser": {
+        "type": "object",
+        "required": [
+          "LinkedUserID",
+          "LinkedUserType"
+        ],
+        "properties": {
+          "LinkedUserID": {
+            "type": "integer",
+            "description": "ID of the user or role."
+          },
+          "LinkedUserType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "Whether LinkedUserID is a user or a role.\n\n| Code | Definition | Description |\n|---|---|---|\n| `1` | User | LinkedUserID is a user ID. |\n| `2` | Role | LinkedUserID is a role ID. |"
+          }
+        }
+      },
+      "Confirmation": {
+        "type": "object",
+        "properties": {
+          "ConformationMessage": {
+            "type": "string",
+            "description": "Message to show to the user. It can contain `<br>` line breaks. Note the spelling: `Conformation`."
+          },
+          "ConfirmationType": {
+            "type": "integer",
+            "description": "2 = ZIP code and state do not match; resend with `IsConfirmationRequiredForZIPCode` = false. Any other value = street or city longer than 30 characters; resend with `IsConfirmationRequired` = false."
+          }
+        }
+      },
+      "DemographicsResponse": {
+        "type": "object",
+        "properties": {
+          "RequestExecutionStatus": {
+            "type": "integer",
+            "description": "0 = Success, patient saved. -2 = Business rule failure, nothing saved. -3 = Confirmation needed, nothing saved. Any other negative value = the save failed; read ErrorMessage.",
+            "example": 0
+          },
+          "ErrorMessage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Explains a failure, or holds the grant zone message when RequestExecutionStatus is -3. Ignore when RequestExecutionStatus = 0."
+          },
+          "ResponseID": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "On success: the patient ID (new or updated). Store it and send it as PersonID to update the patient. On a ZIP code failure it is 13; on a State failure it is 12.",
+            "example": 90213
+          },
+          "confirmationModelList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Confirmation"
+            },
+            "description": "Confirmation messages when RequestExecutionStatus is -3 for address length or ZIP code."
+          },
+          "MultipleResponseID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Not used by this API. Ignore it."
+          }
+        }
+      }
+    }
+  }
+}
