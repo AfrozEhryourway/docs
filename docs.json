@@ -14,8 +14,14 @@
         "group": "Getting Started",
         "pages": [
           "index",
-          "quickstart"
+          "quickstart",
+          "authentication",
+          "errors"
         ]
+      },
+      {
+        "group": "Patient Demographics",
+        "openapi": "api-reference/patient-demographics.json"
       },
       {
         "group": "Current Medications",
